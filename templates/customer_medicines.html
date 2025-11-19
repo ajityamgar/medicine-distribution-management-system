@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Browse Medicines{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <h1 class="text-3xl font-bold text-gray-900">Browse Medicines</h1>
+    <p class="text-gray-600 mt-2">Add medicines to your cart</p>
+</div>
+
+{% if medicines %}
+<div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for medicine in medicines %}
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition duration-200">
+        <div class="p-6">
+            <div class="flex justify-between items-start mb-3">
+                <h3 class="text-lg font-semibold text-gray-900">{{ medicine.name }}</h3>
+                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">{{ medicine.category }}</span>
+            </div>
+
+            <div class="mb-4">
+                <p class="text-2xl font-bold text-gray-900">₹{{ "%.2f"|format(medicine.price) }}</p>
+                <p class="text-sm text-gray-500">
+                    {% if medicine.stock > 10 %}
+                    <span class="text-green-600">In Stock ({{ medicine.stock }} units)</span>
+                    {% elif medicine.stock > 0 %}
+                    <span class="text-yellow-600">Low Stock ({{ medicine.stock }} units)</span>
+                    {% else %}
+                    <span class="text-red-600">Out of Stock</span>
+                    {% endif %}
+                </p>
+            </div>
+
+            <form method="POST" action="{{ url_for('add_to_cart', medicine_id=medicine.id) }}" class="add-to-cart-form">
+                <div class="flex items-center space-x-2 mb-3">
+                    <label for="quantity_{{ medicine.id }}" class="text-sm text-gray-700">Quantity:</label>
+                    <input type="number" id="quantity_{{ medicine.id }}" name="quantity" value="1" min="1" max="{{ medicine.stock }}"
+                           class="w-20 px-2 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <button type="submit" {% if medicine.stock == 0 %}disabled{% endif %}
+                        class="w-full bg-blue-600 text-white py-2 rounded-lg font-semibold hover:bg-blue-700 transition duration-200 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                    {% if medicine.stock > 0 %}Add to Cart{% else %}Out of Stock{% endif %}
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
+    <svg class="w-16 h-16 mx-auto text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+    </svg>
+    <p class="text-gray-500">No medicines available at the moment</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.add-to-cart-form').forEach(form => {
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+        const response = await fetch(this.action, {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            const cartBadge = document.querySelector('nav a[href*="cart"] span');
+            if (cartBadge) {
+                cartBadge.textContent = data.cart_count;
+            } else {
+                const cartLink = document.querySelector('nav a[href*="cart"]');
+                if (cartLink && !cartLink.querySelector('span')) {
+                    cartLink.classList.add('relative');
+                    cartLink.innerHTML += '<span class="absolute -top-1 -right-1 bg-blue-600 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">' + data.cart_count + '</span>';
+                }
+            }
+
+            alert('Medicine added to cart!');
+        } else {
+            alert(data.message);
+        }
+    });
+});
+</script>
+{% endblock %}
